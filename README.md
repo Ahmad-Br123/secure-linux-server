@@ -1,8 +1,8 @@
 # Secure Linux Server Lab
 
-A hands-on, step-by-step home lab that takes a fresh **Ubuntu Server 24.04 LTS** virtual machine and hardens it for remote administration: static networking, a default-deny UFW firewall, and SSH locked down to key-only authentication.
+A hands-on, step-by-step home lab that takes a fresh **Ubuntu Server LTS** virtual machine and hardens it for remote administration: a default-deny UFW firewall and SSH locked down to key-only authentication. The included screenshots were captured on **Ubuntu Server 26.04 LTS** in VirtualBox.
 
-Everything in this repository is reproducible. Follow the documents in order, copy the hardened configuration from [`configs/00-security.conf`](configs/00-security.conf), and use the screenshots as a visual reference for what success looks like.
+Everything in this repository is reproducible. Follow the documents in order, copy the hardened configuration from [`configs/00-security.conf`](configs/00-security.conf), and use the screenshots as a visual reference for what the baseline looks like.
 
 ---
 
@@ -17,9 +17,10 @@ secure-linux-server/
 │   ├── 03-ssh-configuration.md
 │   └── 04-ssh-hardening.md
 ├── screenshots/
-│   ├── network-connectivity.png
 │   ├── ufw-status.png
-│   └── ssh-key-login.png
+│   ├── listening-ports.png
+│   ├── nmap-port-scan.png
+│   └── sshd-baseline.png
 └── configs/
     └── 00-security.conf
 ```
@@ -28,27 +29,27 @@ secure-linux-server/
 
 ## Lab Architecture
 
-| Component | Value |
+| Component | Value (as captured in the screenshots) |
 | --- | --- |
-| Hypervisor | VirtualBox 7.x (VMware / UTM also work) |
-| Guest OS | Ubuntu Server 24.04 LTS (x86_64) |
-| Hostname | `secure-lab` |
-| Admin user | `labadmin` (member of `sudo`) |
-| Adapter 1 (NAT) | `enp0s3` — internet access for updates |
-| Adapter 2 (Host-only) | `enp0s8` — `192.168.56.10/24`, management network |
-| Firewall | UFW — deny incoming by default, SSH rate-limited |
-| SSH | Key-only (`ed25519`), no root login, no passwords |
+| Hypervisor | VirtualBox 7.x on Windows 11 |
+| Guest OS | Ubuntu Server 26.04 LTS (x86_64) |
+| Hostname | `ubuntu-server` |
+| Admin user | `ubuntu-server` (member of `sudo`) |
+| Network adapter | NAT — `enp0s3`, `10.0.2.4/24` |
+| Firewall | UFW — deny incoming by default, outgoing allowed |
+| SSH | OpenSSH 10.2p1, port 22 |
+
+> The guides below use the example values `secure-lab`, `labadmin`, `ahmad@workstation`, and `192.168.56.10` (a static host-only address) for readability. Substitute the names and addresses of your own VM wherever they appear.
 
 ```text
  +--------------------------+          +-----------------------------------+
- |    Your workstation      |  SSH 22  |        secure-lab (VM)            |
- |  ahmad@workstation       |--------->|  enp0s8: 192.168.56.10/24         |
- |  ~/.ssh/secure_lab_ed25519|  key    |  enp0s3: 10.0.2.15/24 (NAT)       |
- +--------------------------+          |  UFW: deny in / allow out         |
-                                       +-----------------------------------+
+ |    Your workstation      |  SSH 22  |        ubuntu-server (VM)         |
+ |  ahmad@workstation       |--------->|  enp0s3: 10.0.2.4/24 (NAT)        |
+ |  ~/.ssh/secure_lab_ed25519|  key    |  UFW: deny in / allow out         |
+ +--------------------------+          +-----------------------------------+
 ```
 
-> Replace `labadmin`, `ahmad`, and `192.168.56.10` with your own values where they appear.
+> In the included screenshots the VM uses a single NAT adapter (`10.0.2.4`). The host-only static address (`192.168.56.10`) described in the guides is optional; the same firewall and SSH steps apply either way.
 
 ---
 
@@ -65,17 +66,25 @@ secure-linux-server/
 
 ## Screenshots
 
-### Network connectivity (`ip addr`, `ping`)
+### UFW active with default-deny incoming (`sudo ufw status verbose`)
 
-![Network connectivity check](screenshots/network-connectivity.png)
+![UFW status showing active firewall, default deny incoming and SSH allowed](screenshots/ufw-status.png)
 
-### UFW status (`sudo ufw status verbose`)
+> The rule is a plain `ALLOW IN` for `22/tcp (OpenSSH)`. The rate-limited `ufw limit 22/tcp` rule from [02 — UFW Firewall](docs/02-ufw-firewall.md) is the next step and is not yet applied in this capture.
 
-![UFW status showing default deny and rate-limited SSH](screenshots/ufw-status.png)
+### Listening sockets on the server (`sudo ss -tulnp`)
 
-### Key-based SSH login and effective `sshd` settings
+![ss output showing sshd listening on port 22 and only local resolver/DHCP sockets otherwise](screenshots/listening-ports.png)
 
-![SSH key login and hardened sshd configuration](screenshots/ssh-key-login.png)
+### External scan from a second machine (`nmap -sV -sC -p- 10.0.2.4`)
+
+![Nmap scan from Kali showing host up and only 22/tcp open running OpenSSH](screenshots/nmap-port-scan.png)
+
+### SSH daemon baseline (`sudo sshd -T`) — before hardening
+
+![sshd -T baseline showing passwordauthentication yes, permitrootlogin prohibit-password and maxauthtries 6](screenshots/sshd-baseline.png)
+
+> This is the **starting state** captured before applying [`configs/00-security.conf`](configs/00-security.conf). It shows `passwordauthentication yes`, `permitrootlogin prohibit-password`, and `maxauthtries 6`. After deploying the drop-in (doc 04), the same command should report `passwordauthentication no`, `permitrootlogin no`, `authenticationmethods publickey`, and `maxauthtries 3`.
 
 ---
 
@@ -96,6 +105,8 @@ sudo sshd -T | grep -E '^(permitrootlogin|passwordauthentication|pubkeyauthentic
 ---
 
 ## Hardening Checklist
+
+Items are ticked only once the change is applied **and** verified in the lab VM. The included screenshots cover the baseline up to UFW enabled; the remaining steps are performed with the guides in `docs/`.
 
 - [ ] Static management IP on an isolated host-only network
 - [ ] System fully updated (`apt full-upgrade`)

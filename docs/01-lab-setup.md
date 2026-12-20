@@ -2,21 +2,21 @@
 
 ## Objective
 
-Build an isolated Ubuntu Server 24.04 LTS virtual machine, give it a predictable IP address on a host-only network, and verify connectivity from both the VM and the workstation. Everything that follows (firewall, SSH) depends on a stable, reachable address.
+Build an isolated Ubuntu Server LTS (24.04 or 26.04) virtual machine, give it a predictable IP address on a host-only network, and verify connectivity from both the VM and the workstation. Everything that follows (firewall, SSH) depends on a stable, reachable address.
 
 ## Prerequisites
 
 | Item | Notes |
 | --- | --- |
 | Hypervisor | VirtualBox 7.x (VMware Workstation/Fusion or UTM work similarly) |
-| ISO | Ubuntu Server 24.04 LTS from [ubuntu.com/download/server](https://ubuntu.com/download/server) |
+| ISO | Ubuntu Server LTS from [ubuntu.com/download/server](https://ubuntu.com/download/server) |
 | Host resources | 2 vCPUs, 2 GB RAM, 25 GB disk, ~2.5 GB free for the ISO |
 | Workstation | Linux, macOS, or Windows with an OpenSSH client |
 
 Verify the ISO checksum before installing:
 
 ```bash
-sha256sum ubuntu-24.04.1-live-server-amd64.iso
+sha256sum ubuntu-26.04.1-live-server-amd64.iso   # use the version you downloaded
 # compare with the SHA256SUMS published on the download page
 ```
 
@@ -182,7 +182,11 @@ ssh labadmin@192.168.56.10
 
 Expected: the ping replies with `0% packet loss`, and the first SSH login prompts for the `labadmin` password and shows the Ubuntu MOTD. At this stage password login is intentional — it will be replaced by key-only authentication in docs 03 and 04.
 
-![Network connectivity screenshot](../screenshots/network-connectivity.png)
+![ss output on ubuntu-server showing sshd listening on port 22](../screenshots/listening-ports.png)
+
+An external scan from a second machine confirms only port 22 is reachable:
+
+![Nmap scan showing only 22/tcp open on 10.0.2.4](../screenshots/nmap-port-scan.png)
 
 ---
 

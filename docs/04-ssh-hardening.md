@@ -171,7 +171,7 @@ sshd[1234]: Accepted publickey for labadmin from 192.168.56.1 port 51234 ssh2: E
 | Failed attempts | `sudo journalctl -u ssh \| grep -i 'failed\|invalid'` | None from your tests except the deliberate ones |
 | Firewall | `sudo ufw status verbose` | `22/tcp LIMIT IN` |
 
-![SSH key login and hardened sshd settings](../screenshots/ssh-key-login.png)
+Baseline to compare against: [`sshd-baseline.png`](../screenshots/sshd-baseline.png) records the unhardened settings before this guide (`passwordauthentication yes`, `permitrootlogin prohibit-password`, `maxauthtries 6`). After deploying `00-security.conf`, `sudo sshd -T` should instead show `passwordauthentication no`, `permitrootlogin no`, `authenticationmethods publickey`, and `maxauthtries 3`, and a new key-based login should succeed while password login is refused.
 
 ---
 
